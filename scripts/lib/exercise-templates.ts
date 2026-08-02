@@ -9,38 +9,7 @@ type Template = {
   fullPt: (en: string) => string;
 };
 
-const NOUN_TEMPLATES: Template[] = [
-  {
-    promptHtml: (de) => `I need a <de>${de}</de> for tomorrow.`,
-    fullEn: (en) => `I need a ${en} for tomorrow.`,
-    fullPt: (en) => `Eu preciso de um(a) ${en} para amanhã.`,
-  },
-  {
-    promptHtml: (de) => `She bought a <de>${de}</de> yesterday.`,
-    fullEn: (en) => `She bought a ${en} yesterday.`,
-    fullPt: (en) => `Ela comprou um(a) ${en} ontem.`,
-  },
-  {
-    promptHtml: (de) => `There is a <de>${de}</de> near the station.`,
-    fullEn: (en) => `There is a ${en} near the station.`,
-    fullPt: (en) => `Há um(a) ${en} perto da estação.`,
-  },
-  {
-    promptHtml: (de) => `Can you see the <de>${de}</de> over there?`,
-    fullEn: (en) => `Can you see the ${en} over there?`,
-    fullPt: (en) => `Você consegue ver o/a ${en} ali?`,
-  },
-  {
-    promptHtml: (de) => `This <de>${de}</de> is really important.`,
-    fullEn: (en) => `This ${en} is really important.`,
-    fullPt: (en) => `Este/a ${en} é realmente importante.`,
-  },
-  {
-    promptHtml: (de) => `Without a <de>${de}</de>, the plan fails.`,
-    fullEn: (en) => `Without a ${en}, the plan fails.`,
-    fullPt: (en) => `Sem um(a) ${en}, o plano falha.`,
-  },
-];
+const NOUN_TEMPLATES: Template[] = []; // replaced by semantic buckets below
 
 const VERB_TEMPLATES: Template[] = [
   {
@@ -136,10 +105,83 @@ const MULTI_TEMPLATES: {
   },
 ];
 
-function templatesFor(pos: NormalizedWord["partOfSpeech"]): Template[] {
-  switch (pos) {
+const NUMBER_TEMPLATES: Template[] = [
+  {
+    promptHtml: (de) => `My brother turns <de>${de}</de> next spring.`,
+    fullEn: (en) => `My brother turns ${en} next spring.`,
+    fullPt: (en) => `Meu irmão faz ${en} na próxima primavera.`,
+  },
+  {
+    promptHtml: (de) => `The meeting starts at <de>${de}</de> o'clock.`,
+    fullEn: (en) => `The meeting starts at ${en} o'clock.`,
+    fullPt: (en) => `A reunião começa às ${en} horas.`,
+  },
+  {
+    promptHtml: (de) => `Please count to <de>${de}</de> slowly.`,
+    fullEn: (en) => `Please count to ${en} slowly.`,
+    fullPt: (en) => `Por favor, conte até ${en} devagar.`,
+  },
+];
+
+const ABSTRACT_TEMPLATES: Template[] = [
+  {
+    promptHtml: (de) => `I still have a lot of <de>${de}</de> to finish today.`,
+    fullEn: (en) => `I still have a lot of ${en} to finish today.`,
+    fullPt: (en) => `Ainda tenho muito ${en} para terminar hoje.`,
+  },
+  {
+    promptHtml: (de) => `Without enough <de>${de}</de>, progress is slow.`,
+    fullEn: (en) => `Without enough ${en}, progress is slow.`,
+    fullPt: (en) => `Sem ${en} suficiente, o progresso é lento.`,
+  },
+  {
+    promptHtml: (de) => `This project needs more <de>${de}</de>.`,
+    fullEn: (en) => `This project needs more ${en}.`,
+    fullPt: (en) => `Este projeto precisa de mais ${en}.`,
+  },
+];
+
+const CONCRETE_NOUN_TEMPLATES: Template[] = [
+  {
+    promptHtml: (de) => `I need a <de>${de}</de> for tomorrow.`,
+    fullEn: (en) => `I need a ${en} for tomorrow.`,
+    fullPt: (en) => `Eu preciso de um(a) ${en} para amanhã.`,
+  },
+  {
+    promptHtml: (de) => `She bought a <de>${de}</de> yesterday.`,
+    fullEn: (en) => `She bought a ${en} yesterday.`,
+    fullPt: (en) => `Ela comprou um(a) ${en} ontem.`,
+  },
+  {
+    promptHtml: (de) => `Can you see the <de>${de}</de> over there?`,
+    fullEn: (en) => `Can you see the ${en} over there?`,
+    fullPt: (en) => `Você consegue ver o/a ${en} ali?`,
+  },
+];
+
+function isNumberGloss(gloss: string, lemma: string): boolean {
+  const g = gloss.toLowerCase().trim();
+  const numberWords =
+    /^(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\d+)$/;
+  if (numberWords.test(g)) return true;
+  return /^(null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)$/i.test(lemma);
+}
+
+function isAbstractNoun(word: NormalizedWord): boolean {
+  if (word.categorySlug === "abstract" || word.categorySlug === "work" || word.categorySlug === "emotions") {
+    return true;
+  }
+  return /\b(work|job|love|time|freedom|idea|problem|system|process|hope|fear|stress)\b/i.test(
+    word.translationEn,
+  );
+}
+
+function templatesFor(word: NormalizedWord): Template[] {
+  switch (word.partOfSpeech) {
     case "NOUN":
-      return NOUN_TEMPLATES;
+      if (isNumberGloss(word.translationEn, word.lemma)) return NUMBER_TEMPLATES;
+      if (isAbstractNoun(word)) return ABSTRACT_TEMPLATES;
+      return CONCRETE_NOUN_TEMPLATES;
     case "VERB":
       return VERB_TEMPLATES;
     case "ADJECTIVE":
@@ -206,7 +248,7 @@ export function generateContextExercise(
   word: NormalizedWord,
   distractorGlosses: string[],
 ): NormalizedExercise | null {
-  const templates = templatesFor(word.partOfSpeech);
+  const templates = templatesFor(word);
   const tpl = templates[pickIndex(`${word.lemma}|ctx`, templates.length)]!;
   const correct = capitalizeGloss(word.translationEn);
   const distractors =

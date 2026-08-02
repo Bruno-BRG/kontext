@@ -5,6 +5,8 @@ import { startStudySession } from "@/domain/study/session-service";
 import { logger } from "@/lib/logger";
 import type { CefrLevel } from "@/generated/prisma/client";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -13,7 +15,7 @@ export async function POST(request: Request) {
 
   try {
     const body = startSessionSchema.parse(await request.json());
-    const { session: studySession, profile } = await startStudySession({
+    const { session: studySession, profile, aiCount } = await startStudySession({
       userId: session.user.id,
       mode: body.mode,
       count: body.count,
@@ -23,6 +25,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       sessionId: studySession.id,
+      source: {
+        aiGenerated: aiCount,
+        fromBank: studySession.items.length - aiCount,
+      },
       progression: {
         stage: profile.stage,
         label: profile.label,
@@ -37,6 +43,7 @@ export async function POST(request: Request) {
         options: item.exercise.options,
         germanSegments: item.exercise.germanSegments,
         difficulty: item.exercise.difficulty,
+        createdByAi: item.exercise.createdByAi,
       })),
     });
   } catch (error) {

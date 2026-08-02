@@ -41,8 +41,22 @@ flowchart LR
 2. `npm run content:normalize` → words + validated template exercises (`prisma/data/normalized/`)
 3. `npm run content:import` → bulk upsert into Postgres (Railway production included)
 4. Bootstrap `npm run db:seed` → categories, demo/admin, achievements
-5. Optional AI generation → validation → `PENDING_REVIEW` → admin approval
-6. Learners only see `APPROVED` content
+5. **Live study sessions** call NVIDIA NIM to generate fresh CONTEXT sentences per word batch → schema + semantic validation → persist as `APPROVED` + `createdByAi`
+6. If AI is rate-limited or fails, session fills from the bank (preferring prior AI items)
+7. Learners only see `APPROVED` content
+
+### AI exercise loop
+
+```mermaid
+flowchart LR
+  StartSession --> PickWords
+  PickWords --> NvidiaNIM
+  NvidiaNIM --> Validate
+  Validate -->|ok| PersistExercise
+  Validate -->|reject| BankFallback
+  PersistExercise --> StudyUI
+  BankFallback --> StudyUI
+```
 
 ### Production coverage (loaded)
 
@@ -54,7 +68,7 @@ flowchart LR
 | B2 | ~1,600 |
 | C1 | ~1,700 |
 | **Total** | **~6,400 words** |
-| Exercises | **~16,700** (CONTEXT + DE→EN + ARTICLE + multi-token) |
+| Bank exercises | **~16,700** (templates; live AI adds more every session) |
 
 ## Auth model
 

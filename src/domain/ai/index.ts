@@ -46,3 +46,7 @@ export function getAiProvider(): AiProvider {
 export function resetAiProviderCache() {
   cached = null;
 }
+
+export { generateContextExercisesWithAi } from "./generate-context";
+export { validateGeneratedExercise } from "./validate-exercise";
+export { semanticValidateContextExercise } from "./semantic-validate";

@@ -8,6 +8,11 @@ import {
   scoreExerciseForProfile,
   shouldPromoteCefr,
 } from "@/domain/study/progression";
+import {
+  generateAndPersistAiExercises,
+  pickWordsForAiSession,
+} from "@/domain/study/ai-exercise-service";
+import { semanticValidateContextExercise } from "@/domain/ai/semantic-validate";
 import type { CefrLevel, ExerciseMode } from "@/generated/prisma/client";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -22,60 +27,84 @@ export async function startStudySession(params: {
   cefrLevel: CefrLevel;
 }) {
   const profile = await getProgressionProfile(params.userId);
-
   const levels = levelsUpTo(profile.cefrCeiling);
-  const minDiff = Math.max(1, profile.minDifficulty - 1);
-  const maxDiff = profile.maxDifficulty + 1;
-  const levelFilter = Prisma.join(levels);
 
-  // Random sample across the full approved pool (not just insertion order).
-  const candidateIds = params.categorySlug
-    ? await prisma.$queryRaw<{ id: string }[]>`
-        SELECT e.id FROM "Exercise" e
-        INNER JOIN "Category" c ON c.id = e."categoryId"
-        WHERE e.mode::text = ${params.mode}
-          AND e.status::text = 'APPROVED'
-          AND e."cefrLevel"::text IN (${levelFilter})
-          AND e.difficulty BETWEEN ${minDiff} AND ${maxDiff}
-          AND c.slug = ${params.categorySlug}
-        ORDER BY RANDOM()
-        LIMIT 160
-      `
-    : await prisma.$queryRaw<{ id: string }[]>`
-        SELECT e.id FROM "Exercise" e
-        WHERE e.mode::text = ${params.mode}
-          AND e.status::text = 'APPROVED'
-          AND e."cefrLevel"::text IN (${levelFilter})
-          AND e.difficulty BETWEEN ${minDiff} AND ${maxDiff}
-        ORDER BY RANDOM()
-        LIMIT 160
-      `;
+  const selected: Array<{ id: string }> = [];
+  let aiCount = 0;
 
-  if (candidateIds.length === 0) {
-    throw new Error("No exercises available for this level/category");
+  // Prefer live AI CONTEXT exercises (natural sentences, always fresh).
+  if (params.mode === "CONTEXT") {
+    const words = await pickWordsForAiSession({
+      levels,
+      count: params.count,
+      categorySlug: params.categorySlug,
+    });
+    const aiExercises = await generateAndPersistAiExercises({
+      userId: params.userId,
+      words,
+      mode: params.mode,
+    });
+    for (const exercise of aiExercises) {
+      if (selected.length >= params.count) break;
+      selected.push({ id: exercise.id });
+      aiCount += 1;
+    }
   }
 
-  const pool = await prisma.exercise.findMany({
-    where: { id: { in: candidateIds.map((row) => row.id) } },
-    include: {
-      words: { include: { word: true } },
-      category: true,
-    },
-  });
+  // Fill remaining slots from the bank: prefer AI-approved, then DE_TO_EN, avoid known-bad template smell when possible.
+  if (selected.length < params.count) {
+    const needed = params.count - selected.length;
+    const bank = await loadBankExercises({
+      mode: params.mode,
+      levels,
+      minDiff: Math.max(1, profile.minDifficulty - 1),
+      maxDiff: profile.maxDifficulty + 1,
+      categorySlug: params.categorySlug,
+      excludeIds: selected.map((s) => s.id),
+      take: Math.max(needed * 8, 40),
+    });
 
-  if (pool.length === 0) {
-    throw new Error("No exercises available for this level/category");
+    const ranked = bank
+      .filter((exercise) => {
+        if (exercise.createdByAi) return true;
+        if (params.mode !== "CONTEXT") return true;
+        const word = exercise.words[0]?.word;
+        if (!word) return false;
+        const semantic = semanticValidateContextExercise(
+          {
+            promptHtml: exercise.promptHtml,
+            promptText: exercise.promptText,
+            fullTranslationEn: exercise.fullTranslationEn,
+            fullTranslationPt: exercise.fullTranslationPt ?? undefined,
+            explanationEn: exercise.explanationEn,
+            explanationPt: exercise.explanationPt ?? undefined,
+            options: exercise.options,
+            correctIndex: exercise.correctIndex,
+            germanSegments: exercise.germanSegments,
+          },
+          { lemma: word.lemma, translationEn: word.translationEn },
+        );
+        return semantic.ok;
+      })
+      .map((exercise) => ({
+        exercise,
+        score:
+          scoreExerciseForProfile(exercise, profile) +
+          Math.random() * 3 +
+          (exercise.createdByAi ? 8 : 0) +
+          (exercise.mode === "DE_TO_EN" ? 2 : 0),
+      }))
+      .sort((a, b) => b.score - a.score);
+
+    for (const row of ranked) {
+      if (selected.length >= params.count) break;
+      selected.push({ id: row.exercise.id });
+    }
   }
 
-  const ranked = pool
-    .map((exercise) => ({
-      exercise,
-      score: scoreExerciseForProfile(exercise, profile) + Math.random() * 3,
-    }))
-    .sort((a, b) => b.score - a.score);
-
-  // Keep a bias toward target density, but allow some easier/harder variety.
-  const selected = ranked.slice(0, Math.min(params.count, ranked.length)).map((r) => r.exercise);
+  if (selected.length === 0) {
+    throw new Error("No exercises available for this level/category");
+  }
 
   const session = await prisma.studySession.create({
     data: {
@@ -104,7 +133,56 @@ export async function startStudySession(params: {
     },
   });
 
-  return { session, profile };
+  return { session, profile, aiCount };
+}
+
+async function loadBankExercises(params: {
+  mode: ExerciseMode;
+  levels: CefrLevel[];
+  minDiff: number;
+  maxDiff: number;
+  categorySlug?: string;
+  excludeIds: string[];
+  take: number;
+}) {
+  const levelFilter = Prisma.join(params.levels);
+  const exclude = params.excludeIds.length
+    ? Prisma.sql`AND e.id NOT IN (${Prisma.join(params.excludeIds)})`
+    : Prisma.empty;
+
+  const candidateIds = params.categorySlug
+    ? await prisma.$queryRaw<{ id: string }[]>`
+        SELECT e.id FROM "Exercise" e
+        INNER JOIN "Category" c ON c.id = e."categoryId"
+        WHERE e.mode::text = ${params.mode}
+          AND e.status::text = 'APPROVED'
+          AND e."cefrLevel"::text IN (${levelFilter})
+          AND e.difficulty BETWEEN ${params.minDiff} AND ${params.maxDiff}
+          AND c.slug = ${params.categorySlug}
+          ${exclude}
+        ORDER BY RANDOM()
+        LIMIT ${params.take}
+      `
+    : await prisma.$queryRaw<{ id: string }[]>`
+        SELECT e.id FROM "Exercise" e
+        WHERE e.mode::text = ${params.mode}
+          AND e.status::text = 'APPROVED'
+          AND e."cefrLevel"::text IN (${levelFilter})
+          AND e.difficulty BETWEEN ${params.minDiff} AND ${params.maxDiff}
+          ${exclude}
+        ORDER BY RANDOM()
+        LIMIT ${params.take}
+      `;
+
+  if (candidateIds.length === 0) return [];
+
+  return prisma.exercise.findMany({
+    where: { id: { in: candidateIds.map((row) => row.id) } },
+    include: {
+      words: { include: { word: true } },
+      category: true,
+    },
+  });
 }
 
 export async function submitAnswer(params: {

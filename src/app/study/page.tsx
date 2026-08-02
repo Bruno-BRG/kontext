@@ -77,6 +77,8 @@ export default function StudyPage() {
             <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl">Context training</h1>
             <p className="mt-2 text-[var(--muted)]">
               As you improve, more English words turn into German — and the vocabulary gets harder.
+              Fresh sessions use AI to invent natural context sentences (with answers), so you don&apos;t
+              get nonsense like &quot;bought an eleven&quot;.
             </p>
 
             <label className="mt-6 block text-sm">
@@ -114,7 +116,7 @@ export default function StudyPage() {
               onClick={() => void start()}
               className="btn-primary mt-6 w-full disabled:opacity-60"
             >
-              {busy ? "Preparing…" : "Start session"}
+              {busy ? "AI is writing your sentences…" : "Start session"}
             </button>
           </section>
         ) : (
