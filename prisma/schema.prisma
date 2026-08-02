@@ -1,0 +1,412 @@
+// Kontext — German learning platform schema
+// https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum CefrLevel {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+enum PartOfSpeech {
+  NOUN
+  VERB
+  ADJECTIVE
+  ADVERB
+  PREPOSITION
+  CONJUNCTION
+  PRONOUN
+  ARTICLE
+  INTERJECTION
+  PHRASE
+  OTHER
+}
+
+enum Gender {
+  MASCULINE
+  FEMININE
+  NEUTER
+  NONE
+}
+
+enum ExerciseMode {
+  CONTEXT
+  DE_TO_EN
+  EN_TO_DE
+  LISTEN_SELECT
+  LISTEN_TYPE
+  FILL_BLANK
+  WORD_ORDER
+  FLASHCARD
+  ARTICLE
+  PLURAL
+  CONJUGATION
+  PRONUNCIATION
+  DIALOGUE
+  ERROR_REVIEW
+}
+
+enum ReviewStatus {
+  NEW
+  LEARNING
+  REVIEW
+  MASTERED
+}
+
+enum ContentStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  FLAGGED
+}
+
+enum AiContentType {
+  CONTEXT_SENTENCE
+  DISTRACTORS
+  EXPLANATION
+  EXAMPLES
+  DIALOGUE
+  OPEN_ANSWER_ANALYSIS
+  PRONUNCIATION_HINT
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  emailVerified  DateTime?
+  passwordHash   String?
+  name           String?
+  image          String?
+  role           Role      @default(USER)
+  cefrLevel      CefrLevel @default(A1)
+  xp             Int       @default(0)
+  streakDays     Int       @default(0)
+  longestStreak  Int       @default(0)
+  lastStudyDate  DateTime?
+  dailyGoalMinutes Int     @default(10)
+  studyMinutesTotal Int    @default(0)
+  settings       Json      @default("{}")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  favorites      Favorite[]
+  studySessions  StudySession[]
+  answers        AnswerRecord[]
+  srsCards       SrsCard[]
+  achievements   UserAchievement[]
+  activityDays   ActivityDay[]
+  voiceRecordings VoiceRecording[]
+  flaggedContent FlaggedContent[]
+  aiContents     AiGeneratedContent[] @relation("AiAuthor")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  nameEn      String
+  namePt      String
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  words       Word[]
+  exercises   Exercise[]
+}
+
+model Word {
+  id             String       @id @default(cuid())
+  lemma          String
+  article        String       @default("")
+  displayForm    String
+  translationEn  String
+  translationPt  String
+  partOfSpeech   PartOfSpeech
+  gender         Gender       @default(NONE)
+  plural         String?
+  ipa            String?
+  audioUrl       String?
+  conjugations   Json?
+  synonyms       String[]     @default([])
+  antonyms       String[]     @default([])
+  cefrLevel      CefrLevel    @default(A1)
+  difficulty     Int          @default(1)
+  status         ContentStatus @default(APPROVED)
+  createdByAi    Boolean      @default(false)
+  categoryId     String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  category       Category?    @relation(fields: [categoryId], references: [id])
+  examples       WordExample[]
+  favorites      Favorite[]
+  exerciseWords  ExerciseWord[]
+  answers        AnswerRecord[]
+  srsCards       SrsCard[]
+
+  @@unique([lemma, article])
+  @@index([cefrLevel, status])
+  @@index([displayForm])
+}
+
+model WordExample {
+  id          String @id @default(cuid())
+  wordId      String
+  sentenceDe  String
+  sentenceEn  String
+  sentencePt  String?
+  word        Word   @relation(fields: [wordId], references: [id], onDelete: Cascade)
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  wordId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word      Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, wordId])
+}
+
+model Exercise {
+  id               String       @id @default(cuid())
+  mode             ExerciseMode @default(CONTEXT)
+  promptHtml       String
+  promptText       String
+  fullTranslationEn String
+  fullTranslationPt String?
+  explanationEn    String
+  explanationPt    String?
+  options          String[]
+  correctIndex     Int
+  germanSegments   String[]     @default([])
+  cefrLevel        CefrLevel    @default(A1)
+  difficulty       Int          @default(1)
+  status           ContentStatus @default(APPROVED)
+  createdByAi      Boolean      @default(false)
+  categoryId       String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  category         Category?    @relation(fields: [categoryId], references: [id])
+  words            ExerciseWord[]
+  answers          AnswerRecord[]
+  sessionItems     StudySessionItem[]
+
+  @@index([mode, cefrLevel, status])
+}
+
+model ExerciseWord {
+  exerciseId String
+  wordId     String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  word       Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@id([exerciseId, wordId])
+}
+
+model StudySession {
+  id          String       @id @default(cuid())
+  userId      String
+  mode        ExerciseMode @default(CONTEXT)
+  score       Int          @default(0)
+  total       Int          @default(0)
+  xpEarned    Int          @default(0)
+  durationSec Int          @default(0)
+  startedAt   DateTime     @default(now())
+  endedAt     DateTime?
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       StudySessionItem[]
+  answers     AnswerRecord[]
+
+  @@index([userId, startedAt])
+}
+
+model StudySessionItem {
+  id         String   @id @default(cuid())
+  sessionId  String
+  exerciseId String
+  position   Int
+  session    StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise   Exercise     @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, position])
+}
+
+model AnswerRecord {
+  id           String       @id @default(cuid())
+  userId       String
+  exerciseId   String?
+  wordId       String?
+  sessionId    String?
+  mode         ExerciseMode
+  selectedIndex Int?
+  typedAnswer  String?
+  isCorrect    Boolean
+  responseMs   Int?
+  createdAt    DateTime     @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise     Exercise?    @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+  word         Word?        @relation(fields: [wordId], references: [id], onDelete: SetNull)
+  session      StudySession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, isCorrect])
+}
+
+model SrsCard {
+  id            String       @id @default(cuid())
+  userId        String
+  wordId        String
+  status        ReviewStatus @default(NEW)
+  easeFactor    Float        @default(2.5)
+  intervalDays  Int          @default(0)
+  repetitions   Int          @default(0)
+  nextReviewAt  DateTime     @default(now())
+  lastReviewedAt DateTime?
+  lapses        Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word          Word         @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, wordId])
+  @@index([userId, nextReviewAt])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  nameEn      String
+  namePt      String
+  descriptionEn String
+  descriptionPt String
+  icon        String?
+  threshold   Int      @default(1)
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model ActivityDay {
+  id           String   @id @default(cuid())
+  userId       String
+  date         DateTime @db.Date
+  minutesStudied Int    @default(0)
+  exercisesDone Int     @default(0)
+  correctCount Int      @default(0)
+  xpEarned     Int      @default(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model AiGeneratedContent {
+  id          String        @id @default(cuid())
+  type        AiContentType
+  payload     Json
+  status      ContentStatus @default(PENDING_REVIEW)
+  model       String?
+  promptHash  String?
+  authorId    String?
+  reviewNote  String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  author      User?         @relation("AiAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, type])
+}
+
+model FlaggedContent {
+  id         String   @id @default(cuid())
+  userId     String
+  targetType String
+  targetId   String
+  reason     String
+  details    String?
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resolved, createdAt])
+}
+
+model VoiceRecording {
+  id            String   @id @default(cuid())
+  userId        String
+  storageKey    String?
+  transcript    String?
+  expectedText  String
+  similarity    Float?
+  retain        Boolean  @default(false)
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
