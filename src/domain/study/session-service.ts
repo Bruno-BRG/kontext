@@ -1,6 +1,13 @@
 import { prisma } from "@/lib/db";
 import { applySm2, qualityFromCorrect } from "@/domain/srs/sm2";
 import { startOfUtcDay } from "@/lib/utils";
+import {
+  getProgressionProfile,
+} from "@/domain/study/progression-service";
+import {
+  scoreExerciseForProfile,
+  shouldPromoteCefr,
+} from "@/domain/study/progression";
 import type { CefrLevel, ExerciseMode } from "@/generated/prisma/client";
 
 const XP_CORRECT = 12;
@@ -13,10 +20,16 @@ export async function startStudySession(params: {
   categorySlug?: string;
   cefrLevel: CefrLevel;
 }) {
+  const profile = await getProgressionProfile(params.userId);
+
   const where = {
     mode: params.mode,
     status: "APPROVED" as const,
-    cefrLevel: { in: levelsUpTo(params.cefrLevel) },
+    cefrLevel: { in: levelsUpTo(profile.cefrCeiling) },
+    difficulty: {
+      gte: Math.max(1, profile.minDifficulty - 1),
+      lte: profile.maxDifficulty + 1,
+    },
     ...(params.categorySlug
       ? { category: { slug: params.categorySlug } }
       : {}),
@@ -28,14 +41,22 @@ export async function startStudySession(params: {
       words: { include: { word: true } },
       category: true,
     },
-    take: 100,
+    take: 120,
   });
 
   if (pool.length === 0) {
     throw new Error("No exercises available for this level/category");
   }
 
-  const selected = shuffle(pool).slice(0, Math.min(params.count, pool.length));
+  const ranked = pool
+    .map((exercise) => ({
+      exercise,
+      score: scoreExerciseForProfile(exercise, profile) + Math.random() * 3,
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  // Keep a bias toward target density, but allow some easier/harder variety.
+  const selected = ranked.slice(0, Math.min(params.count, ranked.length)).map((r) => r.exercise);
 
   const session = await prisma.studySession.create({
     data: {
@@ -64,7 +85,7 @@ export async function startStudySession(params: {
     },
   });
 
-  return session;
+  return { session, profile };
 }
 
 export async function submitAnswer(params: {
@@ -185,7 +206,17 @@ export async function completeSession(params: {
     },
   });
 
-  return updated;
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: params.userId } });
+  const profile = await getProgressionProfile(params.userId);
+  const promoted = shouldPromoteCefr(profile, user.cefrLevel);
+  if (promoted) {
+    await prisma.user.update({
+      where: { id: params.userId },
+      data: { cefrLevel: promoted },
+    });
+  }
+
+  return { session: updated, profile, promotedCefr: promoted };
 }
 
 async function updateSrsCard(params: {
@@ -290,13 +321,4 @@ function levelsUpTo(level: CefrLevel): CefrLevel[] {
   const order: CefrLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
   const idx = order.indexOf(level);
   return order.slice(0, Math.max(0, idx) + 1);
-}
-
-function shuffle<T>(items: T[]) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
 }

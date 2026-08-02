@@ -13,7 +13,7 @@ export async function POST(request: Request) {
 
   try {
     const body = startSessionSchema.parse(await request.json());
-    const studySession = await startStudySession({
+    const { session: studySession, profile } = await startStudySession({
       userId: session.user.id,
       mode: body.mode,
       count: body.count,
@@ -23,12 +23,20 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       sessionId: studySession.id,
+      progression: {
+        stage: profile.stage,
+        label: profile.label,
+        description: profile.description,
+        targetGermanCount: profile.targetGermanCount,
+        cefrCeiling: profile.cefrCeiling,
+      },
       exercises: studySession.items.map((item) => ({
         id: item.exercise.id,
         promptHtml: item.exercise.promptHtml,
         promptText: item.exercise.promptText,
         options: item.exercise.options,
         germanSegments: item.exercise.germanSegments,
+        difficulty: item.exercise.difficulty,
       })),
     });
   } catch (error) {

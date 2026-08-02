@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       sessionId: body.sessionId,
       durationSec: body.durationSec,
     });
-    return NextResponse.json({ session: result });
+    return NextResponse.json(result);
   } catch (error) {
     logger.error({ err: error }, "complete session failed");
     return NextResponse.json(

@@ -434,7 +434,163 @@ async function main() {
           words: { create: [{ wordId: word.id }] },
         },
       });
+    } else {
+      await prisma.exercise.update({
+        where: { id: existingExercise.id },
+        data: {
+          difficulty: Math.max(existingExercise.difficulty, 1),
+          status: "APPROVED",
+        },
+      });
     }
+  }
+
+  const progressiveExercises = [
+    {
+      key: "Brot+Milch",
+      lemmas: ["Brot", "Milch"],
+      category: "food",
+      cefrLevel: "A1" as const,
+      difficulty: 2,
+      promptHtml: "Please buy <de>Brot</de> and cold <de>Milch</de> for breakfast.",
+      promptText: "Please buy Brot and cold Milch for breakfast.",
+      fullTranslationEn: "Please buy bread and cold milk for breakfast.",
+      fullTranslationPt: "Por favor, compre pão e leite frio para o café da manhã.",
+      explanationEn: "Two nouns: das Brot (bread) and die Milch (milk).",
+      explanationPt: "Dois substantivos: das Brot (pão) e die Milch (leite).",
+      options: ["Bread and milk", "Cheese and water", "Coffee and tea", "Butter and juice"],
+      correctIndex: 0,
+    },
+    {
+      key: "Tisch+Fenster",
+      lemmas: ["Tisch", "Fenster"],
+      category: "home",
+      cefrLevel: "A1" as const,
+      difficulty: 2,
+      promptHtml: "Put the lamp on the <de>Tisch</de> near the <de>Fenster</de>.",
+      promptText: "Put the lamp on the Tisch near the Fenster.",
+      fullTranslationEn: "Put the lamp on the table near the window.",
+      fullTranslationPt: "Coloque a lâmpada sobre a mesa perto da janela.",
+      explanationEn: "der Tisch (table) + das Fenster (window).",
+      explanationPt: "der Tisch (mesa) + das Fenster (janela).",
+      options: ["Table and window", "Chair and door", "Bed and wall", "Shelf and roof"],
+      correctIndex: 0,
+    },
+    {
+      key: "Zug+Flughafen",
+      lemmas: ["Zug", "Flughafen"],
+      category: "travel",
+      cefrLevel: "A2" as const,
+      difficulty: 3,
+      promptHtml: "We take the <de>Zug</de> to the <de>Flughafen</de> early tomorrow.",
+      promptText: "We take the Zug to the Flughafen early tomorrow.",
+      fullTranslationEn: "We take the train to the airport early tomorrow.",
+      fullTranslationPt: "Nós pegamos o trem para o aeroporto amanhã cedo.",
+      explanationEn: "der Zug (train) + der Flughafen (airport).",
+      explanationPt: "der Zug (trem) + der Flughafen (aeroporto).",
+      options: ["Train and airport", "Bus and hotel", "Taxi and station", "Plane and harbor"],
+      correctIndex: 0,
+    },
+    {
+      key: "Arbeit+Computer",
+      lemmas: ["Arbeit", "Computer"],
+      category: "work",
+      cefrLevel: "A2" as const,
+      difficulty: 3,
+      promptHtml: "After <de>Arbeit</de>, she shuts down her <de>Computer</de>.",
+      promptText: "After Arbeit, she shuts down her Computer.",
+      fullTranslationEn: "After work, she shuts down her computer.",
+      fullTranslationPt: "Depois do trabalho, ela desliga o computador.",
+      explanationEn: "die Arbeit (work) + der Computer (computer).",
+      explanationPt: "die Arbeit (trabalho) + der Computer (computador).",
+      options: ["Work and computer", "Break and phone", "Meeting and printer", "Office and mouse"],
+      correctIndex: 0,
+    },
+    {
+      key: "Haus+glücklich+danke",
+      lemmas: ["Haus", "glücklich", "danke"],
+      category: "conversation",
+      cefrLevel: "A2" as const,
+      difficulty: 4,
+      promptHtml:
+        "In their new <de>Haus</de> they feel <de>glücklich</de>, so they say <de>danke</de>.",
+      promptText: "In their new Haus they feel glücklich, so they say danke.",
+      fullTranslationEn: "In their new house they feel happy, so they say thank you.",
+      fullTranslationPt: "Na casa nova eles se sentem felizes, então dizem obrigado.",
+      explanationEn: "das Haus + glücklich + danke — three contextual German tokens.",
+      explanationPt: "das Haus + glücklich + danke — três tokens alemães no contexto.",
+      options: [
+        "House, happy, thank you",
+        "Car, tired, please",
+        "Office, angry, goodbye",
+        "Garden, busy, sorry",
+      ],
+      correctIndex: 0,
+    },
+    {
+      key: "Käse+Brot+Milch",
+      lemmas: ["Käse", "Brot", "Milch"],
+      category: "food",
+      cefrLevel: "A2" as const,
+      difficulty: 4,
+      promptHtml: "Breakfast is <de>Käse</de> on <de>Brot</de> with <de>Milch</de>.",
+      promptText: "Breakfast is Käse on Brot with Milch.",
+      fullTranslationEn: "Breakfast is cheese on bread with milk.",
+      fullTranslationPt: "O café da manhã é queijo no pão com leite.",
+      explanationEn: "der Käse, das Brot, die Milch — denser food vocabulary.",
+      explanationPt: "der Käse, das Brot, die Milch — vocabulário alimentar mais denso.",
+      options: [
+        "Cheese, bread, milk",
+        "Ham, rice, juice",
+        "Soup, pasta, water",
+        "Butter, cake, tea",
+      ],
+      correctIndex: 0,
+    },
+  ];
+
+  for (const item of progressiveExercises) {
+    const existing = await prisma.exercise.findFirst({
+      where: { promptText: item.promptText, mode: "CONTEXT" },
+    });
+    if (existing) {
+      await prisma.exercise.update({
+        where: { id: existing.id },
+        data: {
+          difficulty: item.difficulty,
+          cefrLevel: item.cefrLevel,
+          germanSegments: item.lemmas,
+          status: "APPROVED",
+        },
+      });
+      continue;
+    }
+
+    const linkedWords = await prisma.word.findMany({
+      where: { lemma: { in: item.lemmas } },
+    });
+
+    await prisma.exercise.create({
+      data: {
+        mode: "CONTEXT",
+        promptHtml: item.promptHtml,
+        promptText: item.promptText,
+        fullTranslationEn: item.fullTranslationEn,
+        fullTranslationPt: item.fullTranslationPt,
+        explanationEn: item.explanationEn,
+        explanationPt: item.explanationPt,
+        options: item.options,
+        correctIndex: item.correctIndex,
+        germanSegments: item.lemmas,
+        cefrLevel: item.cefrLevel,
+        difficulty: item.difficulty,
+        status: "APPROVED",
+        categoryId: categoryMap[item.category],
+        words: {
+          create: linkedWords.map((word) => ({ wordId: word.id })),
+        },
+      },
+    });
   }
 
   const demoPassword = await hash("demo1234", 12);

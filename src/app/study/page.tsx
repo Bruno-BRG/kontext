@@ -13,6 +13,14 @@ type ExerciseView = {
   germanSegments: string[];
 };
 
+type ProgressionInfo = {
+  stage: number;
+  label: string;
+  description: string;
+  targetGermanCount: number;
+  cefrCeiling: string;
+};
+
 const categories = [
   { slug: "", label: "All topics" },
   { slug: "food", label: "Food" },
@@ -30,6 +38,7 @@ export default function StudyPage() {
   const [count, setCount] = useState(8);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [exercises, setExercises] = useState<ExerciseView[]>([]);
+  const [progression, setProgression] = useState<ProgressionInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -50,6 +59,7 @@ export default function StudyPage() {
       if (!res.ok) throw new Error(payload.error ?? "Could not start session");
       setSessionId(payload.sessionId);
       setExercises(payload.exercises);
+      setProgression(payload.progression ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
     } finally {
@@ -66,7 +76,7 @@ export default function StudyPage() {
             <p className="text-sm uppercase tracking-[0.2em] text-[var(--teal)]">Study session</p>
             <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl">Context training</h1>
             <p className="mt-2 text-[var(--muted)]">
-              Read the sentence, focus on the German word, and choose the meaning.
+              As you improve, more English words turn into German — and the vocabulary gets harder.
             </p>
 
             <label className="mt-6 block text-sm">
@@ -102,13 +112,27 @@ export default function StudyPage() {
               type="button"
               disabled={busy}
               onClick={() => void start()}
-              className="mt-6 w-full rounded-md bg-[var(--teal)] px-4 py-2.5 text-sm text-[var(--paper)] disabled:opacity-60"
+              className="btn-primary mt-6 w-full disabled:opacity-60"
             >
               {busy ? "Preparing…" : "Start session"}
             </button>
           </section>
         ) : (
-          <ContextTrainer sessionId={sessionId} exercises={exercises} />
+          <div className="space-y-4">
+            {progression ? (
+              <div className="mx-auto max-w-2xl rounded-xl border border-[var(--line)] bg-[var(--wash)]/70 px-4 py-3 text-sm">
+                <p className="font-medium text-[var(--ink)]">
+                  Stage {progression.stage}: {progression.label}
+                </p>
+                <p className="text-[var(--muted)]">
+                  {progression.description} Target density: ~{progression.targetGermanCount} German
+                  word{progression.targetGermanCount > 1 ? "s" : ""} per sentence ({progression.cefrCeiling}
+                  ).
+                </p>
+              </div>
+            ) : null}
+            <ContextTrainer sessionId={sessionId} exercises={exercises} />
+          </div>
         )}
       </main>
     </div>

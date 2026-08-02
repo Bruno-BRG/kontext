@@ -16,13 +16,10 @@ export default async function LandingPage() {
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5">
         <span className="font-[family-name:var(--font-display)] text-2xl text-[var(--ink)]">Kontext</span>
         <div className="flex items-center gap-3 text-sm">
-          <Link href="/login" className="text-[var(--muted)] hover:text-[var(--ink)]">
+          <Link href="/login" className="font-medium text-[#5d6f69] hover:text-[#14221f]">
             Log in
           </Link>
-          <Link
-            href="/register"
-            className="rounded-md bg-[var(--teal)] px-4 py-2 text-[var(--paper)] hover:bg-[var(--teal-deep)]"
-          >
+          <Link href="/register" className="btn-primary !px-4 !py-2">
             Start learning
           </Link>
         </div>
@@ -39,16 +36,10 @@ export default async function LandingPage() {
             spaced reviews, and pronunciation practice.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              href="/register"
-              className="rounded-md bg-[var(--ink)] px-5 py-3 text-sm text-[var(--paper)]"
-            >
+            <Link href="/register" className="btn-ink">
               Create free account
             </Link>
-            <Link
-              href="/login"
-              className="rounded-md border border-[var(--line)] bg-[var(--paper)]/70 px-5 py-3 text-sm"
-            >
+            <Link href="/login" className="btn-secondary">
               I already have an account
             </Link>
           </div>

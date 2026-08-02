@@ -18,6 +18,15 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-teal: var(--teal);
+  --color-teal-deep: var(--teal-deep);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-paper: var(--paper);
+  --color-wash: var(--wash);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
 }
@@ -33,10 +42,62 @@ body {
 }
 
 a {
-  color: inherit;
   text-decoration: none;
 }
 
 ::selection {
   background: rgba(15, 92, 82, 0.2);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  background: #0f5c52;
+  color: #f7fbf9 !important;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  transition: background 150ms ease;
+}
+
+.btn-primary:hover {
+  background: #0a3f39;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  border: 1px solid var(--line);
+  background: rgba(244, 247, 245, 0.85);
+  color: #14221f !important;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.btn-secondary:hover {
+  background: #e4ece8;
+}
+
+.btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  background: #14221f;
+  color: #f7fbf9 !important;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.btn-ink:hover {
+  background: #0a1613;
 }

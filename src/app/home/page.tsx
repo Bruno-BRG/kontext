@@ -39,7 +39,7 @@ export default async function HomePage() {
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <Link
             href="/study"
-            className="rounded-2xl bg-[var(--teal)] p-6 text-[var(--paper)] shadow-[var(--shadow)] transition hover:bg-[var(--teal-deep)]"
+            className="rounded-2xl bg-[#0f5c52] p-6 text-[#f7fbf9] shadow-[var(--shadow)] transition hover:bg-[#0a3f39]"
           >
             <p className="text-xs uppercase tracking-[0.2em] text-white/70">Primary</p>
             <h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl">Context training</h2>

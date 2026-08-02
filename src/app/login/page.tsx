@@ -57,7 +57,7 @@ function LoginForm() {
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-md bg-[var(--teal)] px-4 py-2.5 text-sm text-[var(--paper)] disabled:opacity-60"
+        className="btn-primary w-full disabled:opacity-60"
       >
         {busy ? "Signing in…" : "Sign in"}
       </button>
