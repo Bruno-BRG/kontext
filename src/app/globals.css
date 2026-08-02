@@ -10,9 +10,37 @@
   --wash: #e4ece8;
   --muted: #5d6f69;
   --line: #c8d5cf;
+  --on-primary: #f7fbf9;
   --shadow: 0 18px 40px rgba(20, 34, 31, 0.08);
   --background: var(--paper);
   --foreground: var(--ink);
+  --bg-spot-a: rgba(15, 92, 82, 0.12);
+  --bg-spot-b: rgba(180, 83, 9, 0.08);
+  --bg-top: #eef4f1;
+  --bg-mid: var(--paper);
+  --bg-bottom: #e8efeb;
+}
+
+html.dark {
+  --ink: #e7efeb;
+  --teal: #3aa899;
+  --teal-deep: #2f877a;
+  --amber: #e0a458;
+  --amber-soft: #3d2f1c;
+  --paper: #101816;
+  --wash: #1a2521;
+  --muted: #9aaba4;
+  --line: #2c3c36;
+  --on-primary: #f4fbf8;
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --bg-spot-a: rgba(58, 168, 153, 0.14);
+  --bg-spot-b: rgba(224, 164, 88, 0.08);
+  --bg-top: #0c1311;
+  --bg-mid: #101816;
+  --bg-bottom: #0d1412;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -33,12 +61,13 @@
 
 body {
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(15, 92, 82, 0.12), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(180, 83, 9, 0.08), transparent 50%),
-    linear-gradient(180deg, #eef4f1 0%, var(--paper) 40%, #e8efeb 100%);
+    radial-gradient(1200px 600px at 10% -10%, var(--bg-spot-a), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, var(--bg-spot-b), transparent 50%),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 40%, var(--bg-bottom) 100%);
   color: var(--ink);
   font-family: var(--font-sans), "Segoe UI", sans-serif;
   min-height: 100vh;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 a {
@@ -49,13 +78,17 @@ a {
   background: rgba(15, 92, 82, 0.2);
 }
 
+html.dark ::selection {
+  background: rgba(58, 168, 153, 0.35);
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 0.375rem;
-  background: #0f5c52;
-  color: #f7fbf9 !important;
+  background: var(--teal);
+  color: var(--on-primary) !important;
   padding: 0.75rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -64,7 +97,7 @@ a {
 }
 
 .btn-primary:hover {
-  background: #0a3f39;
+  background: var(--teal-deep);
 }
 
 .btn-secondary {
@@ -73,8 +106,8 @@ a {
   justify-content: center;
   border-radius: 0.375rem;
   border: 1px solid var(--line);
-  background: rgba(244, 247, 245, 0.85);
-  color: #14221f !important;
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  color: var(--ink) !important;
   padding: 0.75rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -82,7 +115,7 @@ a {
 }
 
 .btn-secondary:hover {
-  background: #e4ece8;
+  background: var(--wash);
 }
 
 .btn-ink {
@@ -90,8 +123,8 @@ a {
   align-items: center;
   justify-content: center;
   border-radius: 0.375rem;
-  background: #14221f;
-  color: #f7fbf9 !important;
+  background: var(--ink);
+  color: var(--paper) !important;
   padding: 0.75rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -99,5 +132,5 @@ a {
 }
 
 .btn-ink:hover {
-  background: #0a1613;
+  filter: brightness(0.92);
 }

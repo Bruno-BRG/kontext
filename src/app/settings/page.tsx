@@ -16,10 +16,17 @@ export default async function SettingsPage() {
         </p>
         <div className="mt-6 space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6">
           <div>
+            <p className="text-sm font-medium">Appearance</p>
+            <p className="text-sm text-[var(--muted)]">
+              Use the moon/sun toggle in the top bar to switch between light and dark themes. Your choice is
+              saved in this browser.
+            </p>
+          </div>
+          <div>
             <p className="text-sm font-medium">German neural voice</p>
             <p className="text-sm text-[var(--muted)]">
-              Default voice is Katja (de-DE). You can switch to Conrad, Amala, Killian, or Seraphina from any
-              Listen control. Preference is saved in this browser.
+              Default voice is Katja (de-DE). Audio is cached after the first play so Listen feels faster next
+              time. Prefetch starts as soon as a word appears on screen.
             </p>
           </div>
           <div>

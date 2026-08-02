@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { LandingHeader } from "@/components/landing-header";
 
 export default async function LandingPage() {
   const session = await auth();
@@ -13,17 +14,7 @@ export default async function LandingPage() {
         <div className="absolute right-0 top-0 h-[70vh] w-[55vw] bg-[url('data:image/svg+xml,%3Csvg width=%2760%27 height=%2760%27 viewBox=%270 0 60 60%27 xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cg fill=%27none%27 fill-rule=%27evenodd%27%3E%3Cg fill=%27%230f5c52%27 fill-opacity=%270.05%27%3E%3Cpath d=%27M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z%27/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]" />
       </div>
 
-      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5">
-        <span className="font-[family-name:var(--font-display)] text-2xl text-[var(--ink)]">Kontext</span>
-        <div className="flex items-center gap-3 text-sm">
-          <Link href="/login" className="font-medium text-[#5d6f69] hover:text-[#14221f]">
-            Log in
-          </Link>
-          <Link href="/register" className="btn-primary !px-4 !py-2">
-            Start learning
-          </Link>
-        </div>
-      </header>
+      <LandingHeader />
 
       <section className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-4 pb-16 pt-8 md:grid-cols-[1.1fr_0.9fr] md:pt-4">
         <div>
@@ -45,7 +36,7 @@ export default async function LandingPage() {
           </div>
         </div>
 
-        <div className="relative min-h-[320px] overflow-hidden rounded-[28px] border border-[var(--line)] bg-[linear-gradient(160deg,#0f5c52_0%,#14221f_70%)] p-6 text-[var(--paper)] shadow-[var(--shadow)] md:min-h-[420px]">
+        <div className="relative min-h-[320px] overflow-hidden rounded-[28px] border border-[var(--line)] bg-[linear-gradient(160deg,var(--teal)_0%,#14221f_70%)] p-6 text-[var(--on-primary)] shadow-[var(--shadow)] md:min-h-[420px]">
           <p className="text-xs uppercase tracking-[0.2em] text-white/60">Example</p>
           <p className="mt-6 font-[family-name:var(--font-display)] text-3xl leading-snug md:text-4xl">
             I need to buy some <span className="text-[var(--amber-soft)]">Brot</span> for breakfast.

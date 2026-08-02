@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -30,7 +31,7 @@ export function AppNav({ userName }: { userName?: string | null }) {
               className={cn(
                 "rounded-md px-3 py-1.5 text-sm transition",
                 pathname.startsWith(link.href)
-                  ? "bg-[var(--teal)] text-[var(--paper)]"
+                  ? "bg-[var(--teal)] text-[var(--on-primary)]"
                   : "text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--ink)]",
               )}
             >
@@ -38,7 +39,10 @@ export function AppNav({ userName }: { userName?: string | null }) {
             </Link>
           ))}
         </nav>
-        <div className="text-sm text-[var(--muted)]">{userName ?? "Learner"}</div>
+        <div className="flex items-center gap-3">
+          <ThemeToggle compact />
+          <div className="text-sm text-[var(--muted)]">{userName ?? "Learner"}</div>
+        </div>
       </div>
       <nav className="flex gap-1 overflow-x-auto border-t border-[var(--line)]/50 px-2 py-2 md:hidden">
         {links.map((link) => (
@@ -48,7 +52,7 @@ export function AppNav({ userName }: { userName?: string | null }) {
             className={cn(
               "shrink-0 rounded-md px-3 py-1.5 text-xs",
               pathname.startsWith(link.href)
-                ? "bg-[var(--teal)] text-[var(--paper)]"
+                ? "bg-[var(--teal)] text-[var(--on-primary)]"
                 : "text-[var(--muted)]",
             )}
           >

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { extractGermanForTts } from "@/domain/voice/tts";
-import { Volume2, Square } from "lucide-react";
+import { fetchGermanAudio, prefetchGermanAudio } from "@/domain/voice/tts-client-cache";
+import { Loader2, Square, Volume2 } from "lucide-react";
 
 type Props = {
   text: string;
@@ -33,11 +34,13 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
   const [rate, setRate] = useState(readStoredRate);
   const [mode, setMode] = useState<"german-only" | "full">("german-only");
   const [speaking, setSpeaking] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [voices, setVoices] = useState<NeuralVoice[]>([]);
   const [voiceId, setVoiceId] = useState(readStoredVoice);
   const [error, setError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const objectUrlRef = useRef<string | null>(null);
+
+  const payload = html ? extractGermanForTts(html, mode) : text;
 
   useEffect(() => {
     let cancelled = false;
@@ -60,55 +63,51 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
 
     return () => {
       cancelled = true;
-      stopPlayback();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
     };
   }, []);
+
+  // Prefetch as soon as the text/voice/rate are known so Listen feels instant.
+  useEffect(() => {
+    if (!payload.trim()) return;
+    prefetchGermanAudio({ text: payload, voice: voiceId, rate });
+  }, [payload, voiceId, rate]);
 
   function stopPlayback() {
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current.src = "";
       audioRef.current = null;
     }
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
-    }
     setSpeaking(false);
+    setLoading(false);
   }
 
   async function speak() {
-    const payload = html ? extractGermanForTts(html, mode) : text;
     setError(null);
     stopPlayback();
-    setSpeaking(true);
+    setLoading(true);
 
     try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: payload,
-          voice: voiceId,
-          rate,
-        }),
+      const url = await fetchGermanAudio({
+        text: payload,
+        voice: voiceId,
+        rate,
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? "Could not generate German audio");
-      }
-
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      objectUrlRef.current = url;
       const audio = new Audio(url);
       audioRef.current = audio;
-      audio.onended = () => stopPlayback();
+      audio.onended = () => {
+        setSpeaking(false);
+        setLoading(false);
+      };
       audio.onerror = () => {
         setError("Playback failed");
         stopPlayback();
       };
+      setLoading(false);
+      setSpeaking(true);
       await audio.play();
     } catch (err) {
       setError(err instanceof Error ? err.message : "TTS error");
@@ -116,15 +115,23 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
     }
   }
 
+  const busy = loading || speaking;
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        onClick={() => (speaking ? stopPlayback() : void speak())}
-        className="inline-flex items-center gap-2 rounded-md bg-[#0f5c52] px-3 py-1.5 text-sm font-medium text-[#f7fbf9] transition hover:bg-[#0a3f39]"
+        onClick={() => (busy ? stopPlayback() : void speak())}
+        className="inline-flex items-center gap-2 rounded-md bg-[var(--teal)] px-3 py-1.5 text-sm font-medium text-[var(--on-primary)] transition hover:bg-[var(--teal-deep)]"
       >
-        {speaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-        {speaking ? "Stop" : label}
+        {loading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : speaking ? (
+          <Square className="h-3.5 w-3.5" />
+        ) : (
+          <Volume2 className="h-3.5 w-3.5" />
+        )}
+        {loading ? "Preparing…" : speaking ? "Stop" : label}
       </button>
 
       {voices.length > 0 ? (
@@ -175,7 +182,7 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
         </select>
       ) : null}
 
-      {error ? <span className="text-xs text-rose-700">{error}</span> : null}
+      {error ? <span className="text-xs text-rose-500">{error}</span> : null}
     </div>
   );
 }

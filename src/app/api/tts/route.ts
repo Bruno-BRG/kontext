@@ -16,7 +16,7 @@ const bodySchema = z.object({
 
 const recent = new Map<string, { count: number; resetAt: number }>();
 
-function rateLimit(userId: string, limit = 30) {
+function rateLimit(userId: string, limit = 60) {
   const now = Date.now();
   const entry = recent.get(userId);
   if (!entry || entry.resetAt < now) {
@@ -54,8 +54,10 @@ export async function POST(request: Request) {
       status: 200,
       headers: {
         "Content-Type": result.contentType,
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "private, max-age=86400, immutable",
         "X-Kontext-Voice": result.voice,
+        "X-Kontext-Cache": result.cacheHit ? "HIT" : "MISS",
+        ETag: `"${result.cacheKey}"`,
       },
     });
   } catch (error) {
