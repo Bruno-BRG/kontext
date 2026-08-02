@@ -12,9 +12,16 @@ export default async function SettingsPage() {
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="font-[family-name:var(--font-display)] text-4xl">Settings</h1>
         <p className="mt-2 text-[var(--muted)]">
-          Voice preferences are stored locally in the browser for TTS controls during study.
+          Pronunciation uses authentic neural German voices on the server — not the Windows system voice.
         </p>
         <div className="mt-6 space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6">
+          <div>
+            <p className="text-sm font-medium">German neural voice</p>
+            <p className="text-sm text-[var(--muted)]">
+              Default voice is Katja (de-DE). You can switch to Conrad, Amala, Killian, or Seraphina from any
+              Listen control. Preference is saved in this browser.
+            </p>
+          </div>
           <div>
             <p className="text-sm font-medium">Daily goal</p>
             <p className="text-sm text-[var(--muted)]">Default: 10 minutes (editable in a later release).</p>

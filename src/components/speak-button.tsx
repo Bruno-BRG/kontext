@@ -1,12 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  createBrowserTts,
-  extractGermanForTts,
-  getStoredVoiceURI,
-  storeVoiceURI,
-} from "@/domain/voice/tts";
+import { useEffect, useRef, useState } from "react";
+import { extractGermanForTts } from "@/domain/voice/tts";
 import { Volume2, Square } from "lucide-react";
 
 type Props = {
@@ -15,60 +10,117 @@ type Props = {
   label?: string;
 };
 
+type NeuralVoice = {
+  id: string;
+  label: string;
+};
+
+const VOICE_KEY = "kontext.tts.neuralVoice";
+const RATE_KEY = "kontext.tts.rate";
+
+function readStoredVoice() {
+  if (typeof window === "undefined") return "de-DE-KatjaNeural";
+  return window.localStorage.getItem(VOICE_KEY) ?? "de-DE-KatjaNeural";
+}
+
+function readStoredRate() {
+  if (typeof window === "undefined") return 0.9;
+  const stored = window.localStorage.getItem(RATE_KEY);
+  return stored ? Number(stored) : 0.9;
+}
+
 export function SpeakButton({ text, html, label = "Listen" }: Props) {
-  const tts = useMemo(() => createBrowserTts(), []);
-  const [rate, setRate] = useState(0.88);
+  const [rate, setRate] = useState(readStoredRate);
   const [mode, setMode] = useState<"german-only" | "full">("german-only");
   const [speaking, setSpeaking] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [voiceURI, setVoiceURI] = useState<string>("");
+  const [voices, setVoices] = useState<NeuralVoice[]>([]);
+  const [voiceId, setVoiceId] = useState(readStoredVoice);
+  const [error, setError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!tts.isSupported) return;
+    let cancelled = false;
 
-    const load = () => {
-      const german = tts.getGermanVoices();
-      setVoices(german);
-      const stored = getStoredVoiceURI();
-      const best = tts.pickBestGermanVoice(stored);
-      if (best) {
-        setVoiceURI(best.voiceURI);
-        if (!stored) storeVoiceURI(best.voiceURI);
+    void (async () => {
+      try {
+        const res = await fetch("/api/tts");
+        const data = await res.json();
+        if (cancelled || !res.ok || !Array.isArray(data.voices)) return;
+        setVoices(data.voices);
+      } catch {
+        if (!cancelled) {
+          setVoices([
+            { id: "de-DE-KatjaNeural", label: "Katja (German · female)" },
+            { id: "de-DE-ConradNeural", label: "Conrad (German · male)" },
+          ]);
+        }
       }
-    };
+    })();
 
-    load();
-    window.speechSynthesis.onvoiceschanged = load;
     return () => {
-      window.speechSynthesis.onvoiceschanged = null;
+      cancelled = true;
+      stopPlayback();
     };
-  }, [tts]);
+  }, []);
 
-  async function speak() {
-    if (!tts.isSupported) return;
-    const payload = html ? extractGermanForTts(html, mode) : text;
-    setSpeaking(true);
-    try {
-      await tts.speak({
-        text: payload,
-        rate,
-        lang: "de-DE",
-        voiceURI: voiceURI || undefined,
-      });
-    } finally {
-      setSpeaking(false);
+  function stopPlayback() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
     }
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    setSpeaking(false);
   }
 
-  if (!tts.isSupported) {
-    return <span className="text-xs text-[var(--muted)]">TTS unavailable</span>;
+  async function speak() {
+    const payload = html ? extractGermanForTts(html, mode) : text;
+    setError(null);
+    stopPlayback();
+    setSpeaking(true);
+
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: payload,
+          voice: voiceId,
+          rate,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Could not generate German audio");
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      objectUrlRef.current = url;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => stopPlayback();
+      audio.onerror = () => {
+        setError("Playback failed");
+        stopPlayback();
+      };
+      await audio.play();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "TTS error");
+      stopPlayback();
+    }
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        onClick={() => (speaking ? tts.stop() : void speak())}
+        onClick={() => (speaking ? stopPlayback() : void speak())}
         className="inline-flex items-center gap-2 rounded-md bg-[#0f5c52] px-3 py-1.5 text-sm font-medium text-[#f7fbf9] transition hover:bg-[#0a3f39]"
       >
         {speaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -77,18 +129,18 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
 
       {voices.length > 0 ? (
         <label className="flex items-center gap-1 text-xs text-[var(--muted)]">
-          Voice
+          German voice
           <select
-            value={voiceURI}
+            value={voiceId}
             onChange={(e) => {
-              setVoiceURI(e.target.value);
-              storeVoiceURI(e.target.value);
+              setVoiceId(e.target.value);
+              window.localStorage.setItem(VOICE_KEY, e.target.value);
             }}
-            className="max-w-[11rem] rounded border border-[var(--line)] bg-[var(--paper)] px-2 py-1 text-xs text-[var(--ink)]"
+            className="max-w-[14rem] rounded border border-[var(--line)] bg-[var(--paper)] px-2 py-1 text-xs text-[var(--ink)]"
           >
             {voices.map((voice) => (
-              <option key={voice.voiceURI} value={voice.voiceURI}>
-                {voice.name.replace(/^Microsoft\s+/i, "").replace(/\s+Online.*$/i, "")}
+              <option key={voice.id} value={voice.id}>
+                {voice.label}
               </option>
             ))}
           </select>
@@ -103,7 +155,11 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
           max={1.15}
           step={0.05}
           value={rate}
-          onChange={(e) => setRate(Number(e.target.value))}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            setRate(next);
+            window.localStorage.setItem(RATE_KEY, String(next));
+          }}
           className="w-20"
         />
       </label>
@@ -118,6 +174,8 @@ export function SpeakButton({ text, html, label = "Listen" }: Props) {
           <option value="full">Full sentence</option>
         </select>
       ) : null}
+
+      {error ? <span className="text-xs text-rose-700">{error}</span> : null}
     </div>
   );
 }
