@@ -10,29 +10,26 @@ Instead of isolated vocabulary lists, Kontext embeds German into familiar Englis
 
 You choose the meaning, then see the full translation, grammar (article/gender/plural), pronunciation, and extra examples. Reviews are scheduled with an SM-2 spaced repetition algorithm.
 
-## MVP (implemented)
+## Implemented
 
 - Landing, register/login, home dashboard
-- Context training sessions with scoring and XP
-- Dictionary search + word detail (article, plural, examples, favorites)
-- Browser Text-to-Speech controls (speed, German-only vs full sentence)
-- Pronunciation lab (Speech-to-Text + similarity estimate)
-- Flashcards, review queue, stats/activity
+- Context training with adaptive progression (A1→C1 density/difficulty)
+- **Massive CEFR corpus**: ~6.4k words + ~16.7k exercises (CONTEXT, DE→EN, ARTICLE, multi-token)
+- Dictionary search + word detail (article, gender, examples, favorites)
+- Neural German TTS (Edge neural voices) + pronunciation lab (STT)
+- Flashcards, SM-2 review queue, stats/activity, dark theme
 - Admin overview (role-protected)
-- SM-2 SRS updates after each answer
-- AI provider abstraction (NVIDIA NIM / OpenAI-compatible / mock) + exercise validation
-- Health check, Prisma migrations, Vitest unit tests, GitHub Actions CI
-- Railway-oriented `railway.toml`
+- AI provider abstraction (NVIDIA NIM / OpenAI / mock) + exercise validation
+- Content pipeline scripts: normalize → validate → bulk import
+- Health check, Prisma migrations, Vitest, GitHub Actions CI, Railway deploy
 
 ## Future roadmap
 
-- Extra exercise modes (listen/type, word order, articles, conjugation, dialogues)
+- Listen/type, word order, conjugation, dialogue modes at scale
+- PT gloss enrichment (currently EN gloss mirrored into PT fields for bulk)
 - Full admin CRUD + AI review queue workflows
-- Cloud TTS/STT providers and optional audio retention
-- Adaptive difficulty engine driven by performance
-- Achievements UI and daily goal enforcement
+- Achievements UI and stricter daily goal enforcement
 - Richer analytics by category/mode
-- Content flagging end-to-end from learner UI
 
 ## Stack
 
@@ -133,29 +130,26 @@ npm run typecheck
 npm run test
 npm run db:migrate
 npm run db:seed
+npm run content:normalize   # raw CEFR JSONL → normalized words/exercises
+npm run content:import      # bulk load into DATABASE_URL
+npm run content:build       # normalize + import
+npm run db:counts           # word/exercise counts
 npm run ci
 ```
 
-## Railway deployment (planned — not created yet)
+## Railway
 
-Before creating any Railway resources, confirm with the operator. Intended setup:
+Live app: [https://web-production-d0c92.up.railway.app](https://web-production-d0c92.up.railway.app)
 
-1. Create a **new** Railway project (do not modify existing projects)
-2. Add PostgreSQL plugin
-3. Deploy this repo as a web service
-4. Set env vars from `.env.example`
-5. Deploy uses `railway.toml`:
-   - build: `prisma generate` + `next build`
-   - start: `prisma migrate deploy` + `next start`
-   - health check: `/api/health`
-
-Rollback: redeploy previous Railway deployment; database rollbacks require a careful migration strategy (forward-fix preferred).
+- Project: `kontext` (web + Postgres)
+- Build/start via `railway.toml` (`prisma migrate deploy` + `next start`)
+- Corpus import against production DB via TCP proxy + `npm run content:import`
 
 ## GitHub
 
-Create a **new** empty repository and push this codebase. CI runs lint, typecheck, tests, migrations against Postgres service, and production build.
+Repo: [https://github.com/Bruno-BRG/kontext](https://github.com/Bruno-BRG/kontext)
 
-Do not force-push over unrelated repositories.
+CI runs lint, typecheck, tests, migrations against Postgres, and production build.
 
 ## Security notes
 

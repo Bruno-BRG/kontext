@@ -9,6 +9,7 @@ import {
   shouldPromoteCefr,
 } from "@/domain/study/progression";
 import type { CefrLevel, ExerciseMode } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 
 const XP_CORRECT = 12;
 const XP_INCORRECT = 3;
@@ -22,26 +23,44 @@ export async function startStudySession(params: {
 }) {
   const profile = await getProgressionProfile(params.userId);
 
-  const where = {
-    mode: params.mode,
-    status: "APPROVED" as const,
-    cefrLevel: { in: levelsUpTo(profile.cefrCeiling) },
-    difficulty: {
-      gte: Math.max(1, profile.minDifficulty - 1),
-      lte: profile.maxDifficulty + 1,
-    },
-    ...(params.categorySlug
-      ? { category: { slug: params.categorySlug } }
-      : {}),
-  };
+  const levels = levelsUpTo(profile.cefrCeiling);
+  const minDiff = Math.max(1, profile.minDifficulty - 1);
+  const maxDiff = profile.maxDifficulty + 1;
+  const levelFilter = Prisma.join(levels);
+
+  // Random sample across the full approved pool (not just insertion order).
+  const candidateIds = params.categorySlug
+    ? await prisma.$queryRaw<{ id: string }[]>`
+        SELECT e.id FROM "Exercise" e
+        INNER JOIN "Category" c ON c.id = e."categoryId"
+        WHERE e.mode::text = ${params.mode}
+          AND e.status::text = 'APPROVED'
+          AND e."cefrLevel"::text IN (${levelFilter})
+          AND e.difficulty BETWEEN ${minDiff} AND ${maxDiff}
+          AND c.slug = ${params.categorySlug}
+        ORDER BY RANDOM()
+        LIMIT 160
+      `
+    : await prisma.$queryRaw<{ id: string }[]>`
+        SELECT e.id FROM "Exercise" e
+        WHERE e.mode::text = ${params.mode}
+          AND e.status::text = 'APPROVED'
+          AND e."cefrLevel"::text IN (${levelFilter})
+          AND e.difficulty BETWEEN ${minDiff} AND ${maxDiff}
+        ORDER BY RANDOM()
+        LIMIT 160
+      `;
+
+  if (candidateIds.length === 0) {
+    throw new Error("No exercises available for this level/category");
+  }
 
   const pool = await prisma.exercise.findMany({
-    where,
+    where: { id: { in: candidateIds.map((row) => row.id) } },
     include: {
       words: { include: { word: true } },
       category: true,
     },
-    take: 120,
   });
 
   if (pool.length === 0) {
